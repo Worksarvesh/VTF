@@ -1,0 +1,43 @@
+{
+  "note": "Made-up complaints with the act (and section, where one is clear) that should be suggested. 'dev' is for tuning, 'held' is only for the final score. An empty list means no offence: nothing should be suggested.",
+  "dev": [
+    ["He was caught with two kilograms of ganja in his bag at the railway station.", ["NARCOTIC DRUGS", "20"]],
+    ["त्याच्या बॅगेत दोन किलो गांजा सापडला.", ["NARCOTIC DRUGS", "20"]],
+    ["उसके पास से चरस और गांजा मिला.", ["NARCOTIC DRUGS", "20"]],
+    ["My in-laws are demanding dowry of five lakh rupees.", ["DOWRY", "4"]],
+    ["सासरचे लोक पाच लाख हुंडा मागत आहेत.", ["DOWRY", "4"]],
+    ["He abused me by my caste name in public in front of the villagers.", ["SCHEDULED CASTES", "3"]],
+    ["गावात सर्वांसमोर मला जातीवाचक शिवीगाळ केली.", ["SCHEDULED CASTES", "3"]],
+    ["The accused had a country made pistol and cartridges without licence.", ["ARMS ACT", "25"]],
+    ["आरोपीकडे विनापरवाना गावठी पिस्तूल आणि काडतुसे सापडली.", ["ARMS ACT", "25"]],
+    ["The clerk demanded a bribe of ten thousand rupees to clear my file.", ["CORRUPTION", "7"]],
+    ["A shop is selling cigarettes and gutkha within 100 yards of a school.", ["CIGARETTES", "6"]],
+    ["Someone sent obscene videos on WhatsApp to my friend.", ["INFORMATION TECHNOLOGY", "67"]],
+    ["He snatched my gold chain and ran away on a bike.", ["BNS", "304"]],
+    ["मेरी मोटरसाइकिल घर के बाहर से चोरी हो गई.", ["BNS", "303(2)"]],
+    ["मला काठीने मारहाण केली.", ["BNS", "115(2)"]],
+    ["There is loud noise from a loudspeaker every night.", []],
+    ["माझा पासपोर्ट हरवला आहे.", []],
+    ["I lost my purse in the bus. I do not suspect theft or murder.", []]
+  ],
+  "held": [
+    ["Police found heroin and charas hidden in the car.", ["NARCOTIC DRUGS", "21"]],
+    ["कारमध्ये चरस आणि अफू लपवलेली होती.", ["NARCOTIC DRUGS", "20"]],
+    ["A twelve year old boy is working in a tea stall for the whole day.", ["CHILD AND ADOLESCENT LABOUR", "14"]],
+    ["चहाच्या टपरीवर बारा वर्षांचा मुलगा कामाला ठेवला आहे.", ["CHILD AND ADOLESCENT LABOUR", "14"]],
+    ["एक सोलह साल की लड़की का बाल विवाह कराया जा रहा है.", ["CHILD MARRIAGE", "10"]],
+    ["They are getting a sixteen year old girl married tomorrow, it is a child marriage.", ["CHILD MARRIAGE", "10"]],
+    ["ससुराल वाले दहेज मांग रहे हैं.", ["DOWRY", "4"]],
+    ["He touched a ten year old girl with sexual intent.", ["CHILDREN FROM SEXUAL", "8"]],
+    ["दहा वर्षांच्या मुलीचा लैंगिक छळ केला.", ["CHILDREN FROM SEXUAL", "8"]],
+    ["Someone hacked my email and stole my password and identity.", ["INFORMATION TECHNOLOGY", "66C"]],
+    ["He was beating a dog with an iron rod and kept it without food.", ["CRUELTY TO ANIMALS", "11"]],
+    ["तलाठ्याने सातबारासाठी पाच हजार रुपयांची लाच मागितली.", ["CORRUPTION", "7"]],
+    ["Without licence he was carrying a revolver.", ["ARMS ACT", "25"]],
+    ["तीन लोगों ने चाकू दिखाकर मेरा बैग लूट लिया.", ["BNS", "309"]],
+    ["दोन इसमांनी माझा मोबाईल हिसकावून नेला.", ["BNS", "304"]],
+    ["She burnt the national flag in public.", ["NATIONAL HONOUR", "2"]],
+    ["माझी शाळेची कागदपत्रे गहाळ झाली आहेत.", []],
+    ["I want a police verification certificate for my new job.", []]
+  ]
+}

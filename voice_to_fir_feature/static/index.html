@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice to FIR</title>
+<style>
+  body { font: 16px sans-serif; color: #000; background: #fff; max-width: 760px; margin: 0 auto; padding: 16px; }
+  label { display: block; margin: 12px 0 4px; }
+  input, select, textarea, button { font: inherit; color: #000; background: #fff; border: 1px solid #000; border-radius: 0; padding: 8px; box-sizing: border-box; }
+  input, select, textarea { width: 100%; }
+  textarea { height: 160px; }
+  button { cursor: pointer; }
+  .bar { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #000; padding: 8px 0; display: flex; gap: 12px; align-items: center; z-index: 1; }
+  .bar label { margin: 0; }
+  .bar select { width: auto; }
+  .now input, .now textarea, .now select { outline: 3px solid #000; }
+  .line { display: flex; gap: 12px; align-items: flex-start; }
+  /* Faint until you come to its row, then it steps forward */
+  .mic { flex: none; width: 44px; height: 44px; padding: 10px; border-radius: 50%; opacity: .35; transform: scale(.75); transition: opacity .2s, transform .2s; }
+  .mic svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .field:hover .mic, .field:focus-within .mic, .now .mic, .mic.on, .mic.wait { opacity: 1; transform: none; }
+  .mic:hover { background: #000; color: #fff; }
+  .mic:focus-visible { outline: 3px solid #000; outline-offset: 3px; }
+  .mic.on { background: #c00000; border-color: #c00000; color: #fff; animation: listening 1.4s infinite; }
+  .mic.wait { border-style: dashed; }
+  @keyframes listening { from { box-shadow: 0 0 0 0 #c0000099; } to { box-shadow: 0 0 0 16px #c0000000; } }
+  @media (hover: none) { .mic { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .mic { transition: none; animation: none !important; } }
+  .choices button { margin: 4px 8px 0 0; }
+  #sections label { border: 1px solid #000; padding: 8px; }
+  #sections input { width: auto; }
+  @media print {
+    .bar, .mic, .choices, .no-print, #sections label:not(:has(:checked)) { display: none; }
+    input, select, textarea { border: 0; border-bottom: 1px solid #000; outline: 0 !important; }
+  }
+</style>
+</head>
+<body>
+<h1>Voice to FIR</h1>
+<div class="bar">
+  <label>Language <select id="lang"><option value="hi">हिन्दी</option><option value="mr">मराठी</option><option value="en-in">English</option></select></label>
+  <button id="print">Print</button>
+  <span id="status" role="status">Press the mic next to a box and speak.</span>
+</div>
+<form id="form" onsubmit="return false"></form>
+<h2>Sections</h2>
+<div id="sections">Fill in the full statement to see suggested sections.</div>
+<p class="no-print">These are suggestions. The officer must check each one.</p>
+
+<script>
+const $ = id => document.getElementById(id);
+// The server says when one of these short answers is complete; the others stop when Mic is pressed
+const SHORT = ['district', 'policeStation', 'phone', 'uidNo', 'complainantName', 'fatherOrHusbandName', 'gender'];
+const LIMIT_SHORT = 15, LIMIT_LONG = 300;  // seconds
+const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>';
+let places = {}, boxes = [], mic = null;  // places: district -> its stations
+
+const say = text => $('status').textContent = text;
+const value = field => ($('f_' + field) || {}).value || '';
+const isPlace = field => field === 'district' || field === 'policeStation';
+// '1. District (जिल्हा)': the words in brackets follow the language chosen, English has none
+const title = q => $('lang').value === 'mr' ? q.label : q.label.replace(/\s*\([^)]*\)$/, $('lang').value === 'hi' ? ` (${q.label_hi})` : '');
+
+function relabel() {
+  boxes.forEach((q, i) => {
+    $('w_' + q.target_field).querySelector('label').textContent = title(q);
+    micOf(i).setAttribute('aria-label', 'Speak: ' + title(q));
+  });
+}
+const micOf = i => $('w_' + boxes[i].target_field).querySelector('.mic');
+
+function draw(questions) {
+  boxes = questions;
+  questions.forEach((q, i) => {
+    const field = q.target_field, wrap = document.createElement('div'), label = document.createElement('label'), line = document.createElement('div'), speak = document.createElement('button');
+    const box = document.createElement(q.type === 'choice' ? 'select' : field === 'firContents' ? 'textarea' : 'input');
+    wrap.id = 'w_' + field;
+    wrap.className = 'field';
+    line.className = 'line';
+    speak.type = 'button';
+    speak.className = 'mic';
+    speak.innerHTML = MIC;
+    speak.onclick = () => press(i);
+    label.htmlFor = box.id = 'f_' + field;
+    if (q.type === 'choice') box.append(...['', ...q.options].map(o => new Option(o, o)));
+    if (isPlace(field)) {
+      const list = document.createElement('datalist');
+      list.id = 'l_' + field;
+      box.setAttribute('list', list.id);
+      wrap.append(list);
+    }
+    box.onfocus = () => { if (!mic) pick(i); };
+    line.append(box, speak);
+    const choices = document.createElement('div');
+    choices.className = 'choices';
+    wrap.append(label, line, choices);
+    $('form').append(wrap);
+  });
+  relabel();
+  $('f_district').onchange = fillStations;
+  $('f_firContents').onchange = suggest;
+}
+
+function pick(i) {
+  document.querySelectorAll('.now').forEach(e => e.classList.remove('now'));
+  $('w_' + boxes[i].target_field).classList.add('now');
+}
+
+const options = (id, names) => $(id).replaceChildren(...names.map(n => new Option(n, n)));
+const fillStations = () => options('l_policeStation', places[value('district')] || []);
+
+function offer(field, names) {
+  const at = $('w_' + field).querySelector('.choices'), box = $('f_' + field);
+  at.replaceChildren(...names.map(name => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    b.onclick = () => {
+      box.value = name;
+      at.replaceChildren();
+      if (field === 'district') { $('f_policeStation').value = ''; fillStations(); }
+    };
+    return b;
+  }));
+}
+
+function wav(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), view = new DataView(new ArrayBuffer(44 + n * 2));
+  const text = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt '); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 16000, true); view.setUint32(28, 32000, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, n * 2, true);
+  let at = 44;
+  for (const c of chunks) for (const x of c) { view.setInt16(at, Math.max(-1, Math.min(1, x)) * 32767, true); at += 2; }
+  return new Blob([view], { type: 'audio/wav' });
+}
+
+async function hear(me, last) {
+  const q = new URLSearchParams({ lang: $('lang').value, field: me.field, district: value('district'), last });
+  const res = await fetch('api/transcribe_audio?' + q, { method: 'POST', body: wav(me.chunks) });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+// One mic at a time. Pressing another one ends this one first.
+function press(i) {
+  if (!mic) return start(i);
+  mic.on = false;
+  if (mic.i !== i) mic.next = i;
+}
+
+async function start(i) {
+  const me = mic = { i, field: boxes[i].target_field, chunks: [], on: true };
+  const short = SHORT.includes(me.field), seconds = () => me.chunks.length * 4096 / 16000;
+  let heard = { value: '', choices: [] }, checked = 0;
+  pick(i);
+  offer(me.field, []);
+  try {
+    me.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    me.audio = new AudioContext({ sampleRate: 16000 });
+    const node = me.audio.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = e => { if (me.on) me.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    me.audio.createMediaStreamSource(me.stream).connect(node);
+    node.connect(me.audio.destination);
+    micOf(i).classList.add('on');
+    say('Listening: ' + title(boxes[i]) + (short ? '' : '. Press the mic again when you finish.'));
+    while (me.on && seconds() < (short ? LIMIT_SHORT : LIMIT_LONG)) {
+      await new Promise(done => setTimeout(done, 200));
+      if (!short || seconds() < checked + 1) continue;
+      checked = seconds();
+      heard = await hear(me, heard.value);
+      if (heard.done) break;
+    }
+    off(me);
+    if (!heard.done && seconds() > checked) { say('Writing...'); heard = await hear(me, heard.value); }
+    take(me.field, heard);
+  } catch (e) {
+    say(me.stream ? 'The server did not answer. Try again.' : 'The mic is blocked or missing.');
+  } finally {
+    off(me);
+    mic = null;
+    micOf(i).classList.remove('wait');
+    if (me.next !== undefined) start(me.next);
+  }
+}
+
+function off(me) {
+  me.on = false;
+  if (me.stream) me.stream.getTracks().forEach(t => t.stop());
+  if (me.audio && me.audio.state !== 'closed') me.audio.close();
+  micOf(me.i).classList.replace('on', 'wait');
+}
+
+function take(field, heard) {
+  const box = $('f_' + field), next = boxes.findIndex(b => b.target_field === field) + 1;
+  // A place that is not in the list can still be taken as it was heard, by pressing it
+  offer(field, !heard.value && isPlace(field) && heard.raw ? [...heard.choices, heard.raw] : heard.choices);
+  if (!heard.value) return say(heard.choices.length || isPlace(field) && heard.raw ? 'Not sure. Pick one, or say it again.' : `Heard "${heard.raw || ''}". It does not fit this box. Say it again.`);
+  box.value = field === 'firContents' && box.value ? box.value + ' ' + heard.value : heard.value;
+  if (field === 'district') { $('f_policeStation').value = ''; fillStations(); }
+  if (field === 'firContents') suggest();
+  say('Written: ' + heard.value.slice(0, 60));
+  if (boxes[next]) pick(next);
+}
+
+async function suggest() {
+  if (!value('firContents')) return;
+  try {
+    const res = await fetch('api/suggest_sections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: value('firContents'), gender: value('gender') }) });
+    if (!res.ok) throw new Error(res.status);
+    const found = await res.json(), kept = [...document.querySelectorAll('#sections :checked')].map(c => c.value);
+    $('sections').replaceChildren(...found.map(s => {
+      const label = document.createElement('label'), tick = document.createElement('input');
+      tick.type = 'checkbox';
+      tick.value = s.act + ' ' + s.section;
+      tick.checked = kept.includes(tick.value);
+      label.append(tick, ` ${tick.value}: ${s.title}`);
+      return label;
+    }));
+    if (!found.length) $('sections').textContent = 'No section found for this statement.';
+  } catch (e) { say('Sections could not be loaded.'); }
+}
+
+$('print').onclick = () => window.print();
+$('lang').onchange = relabel;
+
+Promise.all(['api/places', 'api/qa_prompts'].map(u => fetch(u).then(r => r.json()))).then(([p, q]) => {
+  places = p;
+  draw(q);
+  options('l_district', Object.keys(p));
+  pick(0);
+}).catch(() => say('The server did not answer. Reload the page.'));
+</script>
+</body>
+</html>
