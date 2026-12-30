@@ -40,7 +40,7 @@ MODELS = {
         'size_mb': 44,
     },
     'ta': {
-        'name': 'ggml-ta-small.bin',
+        'name': 'indicwhisper-tamil-ggml/ggml-ta-small.bin',  # folder must match localFolderName in lib/config.dart
         'url': 'https://huggingface.co/ukta-app/indic-whisper-ggml/resolve/main/ggml-ta-small.bin',
         'is_zip': False,
         'size_mb': 181,
@@ -69,8 +69,8 @@ def download_model(lang_code, output_dir):
         return
 
     meta = MODELS[lang_code]
-    os.makedirs(output_dir, exist_ok=True)
     temp_path = os.path.join(output_dir, f"temp_{meta['name']}.zip" if meta['is_zip'] else meta['name'])
+    os.makedirs(os.path.dirname(temp_path), exist_ok=True)
 
     print(f"\n[+] Fetching {meta['name']} (~{meta['size_mb']} MB)...")
     try:
